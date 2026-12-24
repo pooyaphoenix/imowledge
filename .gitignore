@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+dist/
+imowledge_data/
+images/*
+!images/.gitkeep
+.env
+.venv/
+venv/
+graph.html

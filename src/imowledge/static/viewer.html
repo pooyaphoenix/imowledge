@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imowledge graph</title>
+<style>
+:root{--bg:#e9eef0;--panel:#fbfcfc;--ink:#14232b;--muted:#566a74;--line:#c5d1d6;--accent:#0b6e75;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101a20;--panel:#18252d;--ink:#e6eef1;--muted:#9db0ba;--line:#304550;--accent:#5cc8c4;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template:"bar bar" auto "graph side" minmax(0,1fr)/1fr minmax(280px,380px);background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,"Vazirmatn",Tahoma,sans-serif}
+header{grid-area:bar;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 12px 0 0}
+a{color:var(--accent)}textarea{font:12px/1.5 monospace;width:100%;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+label{display:block;margin-top:8px}label input{display:block;width:100%;max-width:none}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}progress{width:100%}
+table{border-collapse:collapse;width:100%;margin:8px 0 20px}td{border-bottom:1px solid var(--line);padding:4px 8px}
+#panel{display:none;height:100%;overflow:auto;padding:16px}
+main{position:relative}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+input{flex:1;min-width:160px;max-width:440px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{grid-area:graph;min-width:0;min-height:0;overflow:hidden}
+aside{grid-area:side;overflow:auto;padding:16px;background:var(--panel);border-left:1px solid var(--line);overflow-wrap:anywhere}
+aside h2{margin:0;font-size:20px}
+figure{margin:18px 0;padding:8px 8px 10px;background:var(--bg);border:1px solid var(--line)}
+img{display:block;max-width:100%;margin:0 auto 8px}
+.muted{color:var(--muted)}pre{white-space:pre-wrap;font:inherit}
+.item{display:block;width:100%;text-align:start;margin-top:6px}
+@media (max-width:700px){main{height:55vh}body{grid-template:"bar" auto "graph" 55vh "side" auto/100%;height:auto}aside{border-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Imowledge</h1>
+  <input id="q" type="search" dir="auto" placeholder="Search entities and image text" aria-label="Search">
+  <button id="b2" aria-pressed="true">2D</button><button id="b3" aria-pressed="false">3D</button>
+  <span class="server row">
+    <button id="upload">Add images</button><input id="files" type="file" accept="image/*,.tif,.tiff" multiple hidden>
+    <button id="report">Report</button><button id="dups">Duplicates</button><button id="logs">Log</button>
+    <select id="export" aria-label="Export"><option value="">Export…</option><option>json</option><option>jsonl</option><option>csv</option><option>md</option><option>graphml</option><option>cypher</option><option>html</option></select>
+  </span>
+  <span id="count" class="muted"></span>
+  <a href="https://github.com/pooyaphoenix/imowledge" target="_blank" rel="noopener">GitHub</a>
+  <a href="https://pypi.org/project/imowledge/" target="_blank" rel="noopener">PyPI</a>
+</header>
+<main><div id="graph" style="height:100%"></div><div id="panel"></div></main>
+<aside id="side" aria-live="polite"></aside>
+<script>/*force-graph.min.js*/</script>
+<script>/*3d-force-graph.min.js*/</script>
+<script>
+const embedded = __DATA__;
+const $ = id => document.getElementById(id);
+let data, view, mode = 2, hits = null;
+const norm = s => String(s).normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ").toLowerCase();
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const color = n => { let h = 0; for (const c of n.type) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},62%,48%)`; };
+const shade = n => hits && !hits.has(n.id) ? "rgba(128,140,148,.25)" : color(n);
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; e.dir = "auto"; return e; }
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return (r.headers.get("content-type") || "").includes("json") ? r.json() : r.text();
+}
+const json = (method, body) => ({ method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+function button(label, action) {
+  const b = el("button", label);
+  b.onclick = async () => { try { await action(); } catch (e) { alert(e.message); } };
+  return b;
+}
+function row(...items) { const d = el("div", "", "row"); d.append(...items); return d; }
+function field(label, value) { const l = el("label", label), i = el("input"); i.value = value; l.append(i); return [l, i]; }
+
+async function editImage(id) {
+  const d = (await api(`images/${id}`)).data;
+  const [tl, title] = field("Title", d.title || ""), [kl, kind] = field("Kind", d.kind || "");
+  const [sl, summary] = field("Summary", d.summary || "");
+  const area = el("textarea"); area.rows = 16;
+  area.value = JSON.stringify({ text: d.text, tags: d.tags, entities: d.entities, relations: d.relations }, null, 2);
+  $("side").replaceChildren(el("h2", "Edit image"), tl, kl, sl, el("label", "Text, entities, relations (JSON)"), area,
+    row(button("Save changes", async () => {
+      await api(`images/${id}`, json("PATCH", { ...JSON.parse(area.value), title: title.value, kind: kind.value, summary: summary.value }));
+      await load();
+    }), button("Cancel", overview)));
+}
+
+function sources(ids) {
+  return ids.map(id => {
+    const im = data.images[id], fig = el("figure"), link = el("a"), img = el("img");
+    link.href = img.src = im.url; link.target = "_blank"; img.alt = im.title;
+    link.onclick = e => { if (im.url.startsWith("data:")) { e.preventDefault(); img.requestFullscreen(); } };
+    link.append(img);
+    const more = el("details"); more.append(el("summary", "Text in image"), el("pre", im.text));
+    fig.append(link, el("strong", im.title), el("div", im.summary), el("div", "Source: " + im.source, "muted"), more);
+    if (!embedded) {
+      const links = el("div");
+      fig.append(row(button("Edit", () => editImage(id)),
+        button("Delete image", async () => {
+          if (!confirm(`Delete "${im.title}" from the knowledge base?`)) return;
+          await api(`images/${id}`, { method: "DELETE" }); await load();
+        }),
+        button("Related", async () => {
+          const found = await api(`images/${id}/related`);
+          links.replaceChildren(...(found.length ? found.map(f => {
+            const b = button(`${f.title}: ${f.shared.join(", ")}`, () => $("side").replaceChildren(...sources([f.id])));
+            b.className = "item"; return b;
+          }) : [el("p", "No other image shares an entity.", "muted")]));
+        })), links);
+    }
+    return fig;
+  });
+}
+
+function show(node) {
+  panel(false);
+  const names = Object.fromEntries(data.nodes.map(n => [n.id, n]));
+  const id = x => x.id ?? x;
+  const rows = data.links.filter(l => id(l.source) === node.id || id(l.target) === node.id).map(l => {
+    const other = id(l.source) === node.id ? id(l.target) : id(l.source);
+    const b = el("button", `${names[id(l.source)].name} ${l.relation} ${names[id(l.target)].name} (${l.images.length})`, "item");
+    b.onclick = () => show(names[other]); return b;
+  });
+  const parts = [el("h2", node.name), el("div", `${node.type}, in ${node.images.length} image(s)`, "muted"),
+    ...(node.aliases.length ? [el("div", "Also: " + node.aliases.join(", "), "muted")] : []),
+    ...Object.entries(node.attributes).map(([k, v]) => el("div", `${k}: ${v}`)), ...rows];
+  if (!embedded) {
+    const [label, input] = field("Rename, or merge into an existing name", node.name);
+    parts.push(label, row(button("Save name", async () => {
+      await api("entities/rename", json("POST", { source: node.name, target: input.value })); await load();
+    }), button("Delete entity", async () => {
+      if (!confirm(`Hide "${node.name}" and its relations?`)) return;
+      await api("entities?name=" + encodeURIComponent(node.name), { method: "DELETE" }); await load();
+    })));
+  }
+  $("side").replaceChildren(...parts, ...sources(node.images));
+}
+
+function overview() {
+  if (!hits) return $("side").replaceChildren(el("p", data.nodes.length
+    ? "Select a node to see its relationships and source images."
+    : "The graph is empty. Use Add images, or run: imowledge add <folder>", "muted"));
+  const found = data.nodes.filter(n => hits.has(n.id));
+  const buttons = found.slice(0, 100).map(n => { const b = el("button", `${n.name} (${n.type})`, "item"); b.onclick = () => show(n); return b; });
+  const q = norm($("q").value);
+  const imgs = Object.keys(data.images).filter(i => { const m = data.images[i]; return norm([m.title, m.summary, m.text].join(" ")).includes(q); });
+  $("side").replaceChildren(el("p", `${found.length} entities, ${imgs.length} images`, "muted"), ...buttons, ...sources(imgs.slice(0, 30)));
+}
+
+function panel(on) {
+  $("panel").style.display = on ? "block" : "none"; $("graph").style.display = on ? "none" : "block";
+}
+function table(title, values) {
+  const t = el("table");
+  for (const [k, v] of Object.entries(values)) {
+    const r = t.insertRow(); r.insertCell().textContent = k.replaceAll("_", " ");
+    r.insertCell().textContent = typeof v === "object" ? Object.entries(v).map(x => x.join(": ")).join(", ") : v;
+  }
+  return [el("h3", title), t];
+}
+async function showReport() {
+  const r = await api("report"), models = Object.entries(r.models);
+  $("panel").replaceChildren(button("Back to graph", () => panel(false)), ...table("Knowledge base", r.totals),
+    ...models.flatMap(([n, m]) => table(n, m)),
+    ...(models.length ? [] : [el("p", "No processing runs recorded yet.", "muted")]));
+  panel(true);
+}
+async function showLog() {
+  const pre = el("pre", await api("logs")); pre.dir = "ltr";
+  $("panel").replaceChildren(row(button("Back to graph", () => panel(false)), button("Refresh", showLog)), pre);
+  panel(true);
+}
+async function showDuplicates() {
+  const pairs = await api("duplicates");
+  $("side").replaceChildren(el("h2", "Possible duplicates"), ...(pairs.length ? pairs.map(([a, b]) =>
+    row(el("span", `${a} / ${b}`), button(`Merge into "${a}"`, async () => {
+      await api("entities/rename", json("POST", { source: b, target: a })); await load(); await showDuplicates();
+    }))) : [el("p", "None found.", "muted")]));
+}
+async function upload(files) {
+  const bar = el("progress"), status = el("div"), errors = el("div");
+  bar.max = files.length; bar.value = 0;
+  $("side").replaceChildren(el("h2", "Adding images"), bar, status, errors);
+  $("upload").disabled = true;
+  for (const [i, file] of [...files].entries()) {
+    status.textContent = `${i + 1} of ${files.length}: ${file.name}`;
+    const body = new FormData(); body.append("file", file);
+    try { await api("images", { method: "POST", body }); }
+    catch (e) { errors.append(el("p", `${file.name}: ${e.message}`)); }
+    bar.value = i + 1;
+  }
+  status.textContent = `Finished ${files.length} file(s). Failed: ${errors.childElementCount}`;
+  $("upload").disabled = false;
+  await load(true);
+}
+
+function draw() {
+  const box = $("graph");
+  if (view) view._destructor();
+  box.replaceChildren();
+  const holder = box.appendChild(document.createElement("div"));
+  const bg = getComputedStyle(document.body).backgroundColor;
+  const ink = getComputedStyle(document.body).color;
+  try {
+    view = new (mode === 3 ? ForceGraph3D : ForceGraph)(holder);
+    view.width(box.clientWidth).height(box.clientHeight).backgroundColor(bg)
+      .graphData(data).nodeColor(shade).nodeRelSize(6)
+      .nodeLabel(n => esc(n.name)).linkLabel(l => esc(l.relation))
+      .linkColor(() => "#8799a3").linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
+      .onNodeClick(show);
+    if (mode === 2) view.nodeCanvasObjectMode(() => "after").nodeCanvasObject((n, ctx, scale) => {
+      if (scale < .8 || (hits && !hits.has(n.id))) return;
+      ctx.font = `${12 / scale}px system-ui`; ctx.textAlign = "center"; ctx.fillStyle = ink;
+      ctx.fillText(n.name, n.x, n.y + 8 + 10 / scale);
+    });
+  } catch (e) {
+    view = null; box.replaceChildren(el("p", "3D needs WebGL, which is not available here. Use 2D."));
+  }
+}
+
+$("q").oninput = () => {
+  const q = norm($("q").value.trim());
+  hits = q ? new Set(data.nodes.filter(n => norm([n.name, n.type, ...Object.values(n.attributes)].join(" ")).includes(q)).map(n => n.id)) : null;
+  if (view) view.nodeColor(n => shade(n));
+  overview();
+};
+for (const m of [2, 3]) $("b" + m).onclick = () => {
+  mode = m; $("b2").setAttribute("aria-pressed", m === 2); $("b3").setAttribute("aria-pressed", m === 3); draw();
+};
+addEventListener("resize", () => view && view.width($("graph").clientWidth).height($("graph").clientHeight));
+
+$("upload").onclick = () => $("files").click();
+$("files").onchange = async e => { if (e.target.files.length) await upload(e.target.files); e.target.value = ""; };
+for (const [id, action] of [["report", showReport], ["logs", showLog], ["dups", showDuplicates]])
+  $(id).onclick = () => action().catch(e => alert(e.message));
+$("export").onchange = e => { if (e.target.value) location.href = "export/" + e.target.value; e.target.value = ""; };
+if (embedded) document.querySelector(".server").remove();
+
+async function load(keepSide) {
+  data = embedded ?? await api("graph");
+  hits = null; $("q").value = "";
+  $("count").textContent = `${data.nodes.length} entities, ${data.links.length} relations, ${Object.keys(data.images).length} images`;
+  if (!keepSide) overview();
+  panel(false); draw();
+}
+load().catch(() => { $("side").textContent = "Could not load the graph. Check that the server is running and reload."; });
+</script>
+</body>
+</html>

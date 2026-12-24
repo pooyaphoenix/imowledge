@@ -1,0 +1,28 @@
+services:
+  imowledge:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      IMOWLEDGE_MODEL: ${IMOWLEDGE_MODEL:-ollama:gemma4}
+      IMOWLEDGE_EMBED_MODEL: ${IMOWLEDGE_EMBED_MODEL:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - data:/data
+      - ./images:/images:ro
+  # Start with: docker compose --profile ollama up
+  ollama:
+    image: ollama/ollama
+    profiles: [ollama]
+    volumes: [ollama:/root/.ollama]
+volumes:
+  data:
+  ollama:

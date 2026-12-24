@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "imowledge"
+version = "0.1.0"
+description = "Turn images into a searchable knowledge graph with any vision model"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "src/imowledge/static/THIRD_PARTY_LICENSES.txt"]
+requires-python = ">=3.11"
+authors = [{ name = "Pooya Chavoshi" }]
+keywords = ["knowledge-graph", "vision-language-model", "ollama", "ocr", "rag"]
+classifiers = ["Programming Language :: Python :: 3", "Development Status :: 3 - Alpha"]
+dependencies = [
+  "pydantic>=2.6", "networkx>=3.2", "httpx>=0.27", "pillow>=10.3", "typer>=0.12", "rich>=13",
+]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart>=0.0.18"]
+dev = ["imowledge[server]", "pytest>=8", "ruff>=0.6", "build"]
+
+[project.urls]
+Homepage = "https://github.com/pooyaphoenix/imowledge"
+Issues = "https://github.com/pooyaphoenix/imowledge/issues"
+
+[project.scripts]
+imowledge = "imowledge.cli:run"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["src/imowledge/static"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
