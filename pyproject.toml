@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "imowledge"
-version = "0.1.1"
+version = "0.1.2"
 description = "Turn images into a searchable knowledge graph with any vision model"
 readme = "README.md"
 license = "Apache-2.0"

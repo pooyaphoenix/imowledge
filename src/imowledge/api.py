@@ -33,7 +33,7 @@ class Rename(BaseModel):
 
 def create_app(kb: Imowledge) -> FastAPI:
     """The service has no authentication: keep it on localhost or behind a proxy."""
-    app = FastAPI(title="Imowledge", version="0.1.1")
+    app = FastAPI(title="Imowledge", version="0.1.2")
     hosts = os.getenv("IMOWLEDGE_ALLOWED_HOSTS", "localhost,127.0.0.1")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts.split(","))
 
