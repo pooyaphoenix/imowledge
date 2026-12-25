@@ -1,5 +1,20 @@
 # Imowledge
 
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/pooyaphoenix/imowledge/main/docs/banner.png" alt="Imowledge: turn images into a searchable knowledge graph" width="100%">
+
+[![PyPI](https://img.shields.io/pypi/v/imowledge)](https://pypi.org/project/imowledge/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/imowledge/)
+[![CI](https://github.com/pooyaphoenix/imowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/pooyaphoenix/imowledge/actions)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green)](https://github.com/pooyaphoenix/imowledge/blob/main/LICENSE)
+
+**[Quick start](#-quick-start)** · **[Models](#-choose-a-model)** · **[Commands](#-commands)** · **[Python API](#-python-api)** · **[فارسی](https://github.com/pooyaphoenix/imowledge/blob/main/README.fa.md)** · **[PyPI](https://pypi.org/project/imowledge/)**
+
+</div>
+
+---
+
 **Image → knowledge.** Point it at diagrams, slides, tables, documents or photos and get a
 searchable knowledge graph. Every result links back to the original image.
 
@@ -42,25 +57,26 @@ listen on an address the container can reach).
 
 ## Choose a model
 
-Use `IMOWLEDGE_MODEL` or `--model`, as `<provider>:<model>`. The model must accept images.
-Global options go **before** the command. `imowledge providers` prints this list.
+Set `IMOWLEDGE_MODEL` or `--model` as `<provider>:<model>`. The model must accept images.
+Global options go **before** the command. `imowledge providers` lists the variables.
 
-| Value | Set first | Example |
-|---|---|---|
-| `ollama:<model>` | `OLLAMA_HOST` (optional) | `imowledge --model ollama:gemma3:12b add ./images` |
-| `openai:<model>` | `OPENAI_API_KEY` | `imowledge --model openai:<model> add ./images` |
-| `anthropic:<model>` | `ANTHROPIC_API_KEY` | `imowledge --model anthropic:<model> add ./images` |
-| `gemini:<model>` | `GEMINI_API_KEY` | `imowledge --model gemini:<model> add ./images` |
-| `openrouter:<model>` | `OPENROUTER_API_KEY` | `imowledge --model openrouter:<model> add ./images` |
-| `groq:<model>` | `GROQ_API_KEY` | `imowledge --model groq:<model> add ./images` |
-| `mistral:<model>` | `MISTRAL_API_KEY` | `imowledge --model mistral:<model> add ./images` |
-| `lmstudio:<model>` | `LMSTUDIO_BASE_URL` (optional) | `imowledge --model lmstudio:<model> add ./images` |
-| `vllm:<model>` | `VLLM_BASE_URL` (optional) | `imowledge --model vllm:<model> serve --port 8080` |
+| Value | Runs locally? | Rough hardware | Set first |
+|---|---|---|---|
+| `ollama:<model>` | ✅ Yes | 4B: 8 GB RAM · 12B: 16 GB (GPU advised) | `OLLAMA_HOST` (optional) |
+| `lmstudio:<model>` | ✅ Yes | 4B: 8 GB RAM · 12B: 16 GB (GPU advised) | `LMSTUDIO_BASE_URL` (optional) |
+| `vllm:<model>` | ✅ Yes | NVIDIA GPU, 16 GB+ VRAM for ~12B | `VLLM_BASE_URL` (optional) |
+| `openai:<model>` | ❌ Cloud | Any computer | `OPENAI_API_KEY` |
+| `anthropic:<model>` | ❌ Cloud | Any computer | `ANTHROPIC_API_KEY` |
+| `gemini:<model>` | ❌ Cloud | Any computer | `GEMINI_API_KEY` |
+| `openrouter:<model>` | ❌ Cloud | Any computer | `OPENROUTER_API_KEY` |
+| `groq:<model>` | ❌ Cloud | Any computer | `GROQ_API_KEY` |
+| `mistral:<model>` | ❌ Cloud | Any computer | `MISTRAL_API_KEY` |
 
-Set a variable with `export NAME=value` (Linux/macOS) or `$env:NAME = "value"` (PowerShell).
-With a cloud provider your images, and the known entity names, are sent to it
-(`add --no-link` keeps names out). Semantic search: `--embed-model ollama:bge-m3`
-(not available with `anthropic` or `groq`).
+Hardware figures are estimates for quantized models; they vary with model and image size.
+Ollama also offers cloud-hosted models, which are not local. With any cloud model your images
+and the known entity names are sent to that service (`add --no-link` keeps names out).
+`vllm` uses port 8000 by default, so run `imowledge serve --port 8080` beside it.
+Semantic search: `--embed-model ollama:bge-m3` (not available with `anthropic` or `groq`).
 
 ## Commands
 
