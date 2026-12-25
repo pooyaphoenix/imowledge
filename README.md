@@ -171,9 +171,9 @@ CLI: `imowledge --schema examples.invoice_schema:Invoice add ./invoices`
 ## Development
 
 ```bash
+git clone https://github.com/pooyaphoenix/imowledge.git && cd imowledge
 pip install -e ".[dev]"
 ruff check . && pytest
-IMOWLEDGE_TEST_MODEL=ollama:gemma4 pytest   # also test a real model
 ```
 
 ## Contributing
