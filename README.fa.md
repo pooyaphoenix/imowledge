@@ -11,7 +11,7 @@
 
 ```bash
 ollama pull gemma4
-pip install -e ".[server]"
+pip install "imowledge[server]"
 export IMOWLEDGE_MODEL=ollama:gemma4
 imowledge add ./my_images
 imowledge serve        # http://localhost:8000

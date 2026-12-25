@@ -1,14 +1,15 @@
 # Imowledge
-
 <div align="center">
+
 <img src="https://github.com/user-attachments/assets/83ff9a6a-80c8-4f95-aee5-25f1dd3e1be4" alt="Imowledge: turn images into a searchable knowledge graph" width="85%">
+
 
 [![PyPI](https://img.shields.io/pypi/v/imowledge)](https://pypi.org/project/imowledge/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/imowledge/)
 [![CI](https://github.com/pooyaphoenix/imowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/pooyaphoenix/imowledge/actions)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](https://github.com/pooyaphoenix/imowledge/blob/main/LICENSE)
 
-**[Quick start](#-quick-start)** · **[Models](#-choose-a-model)** · **[Commands](#-commands)** · **[Python API](#-python-api)** · **[فارسی](https://github.com/pooyaphoenix/imowledge/blob/main/README.fa.md)** · **[PyPI](https://pypi.org/project/imowledge/)**
+**[Quick start](#quick-start)** · **[Models](#choose-a-model)** · **[Commands](#commands)** · **[Python API](#python-api)** · **[فارسی](https://github.com/pooyaphoenix/imowledge/blob/main/README.fa.md)** · **[PyPI](https://pypi.org/project/imowledge/)**
 
 </div>
 
@@ -31,7 +32,7 @@ Needs Python 3.11+ and a vision model. With [Ollama](https://ollama.com):
 
 ```bash
 ollama pull gemma4
-pip install -e ".[server]"        # from this folder; after PyPI release: pip install "imowledge[server]"
+pip install "imowledge[server]"      
 export IMOWLEDGE_MODEL=ollama:gemma4
 
 imowledge add ./my_images
@@ -175,10 +176,15 @@ ruff check . && pytest
 IMOWLEDGE_TEST_MODEL=ollama:gemma4 pytest   # also test a real model
 ```
 
-## Publishing
+## Contributing
 
-See [PUBLISHING.md](PUBLISHING.md).
+Bug reports, ideas and pull requests are welcome in [Issues](https://github.com/pooyaphoenix/imowledge/issues).
+
+## Contact
+
+**Pooya Chavoshi** · [pooyachavoshi@gmail.com](mailto:pooyachavoshi@gmail.com) · [GitHub](https://github.com/pooyaphoenix)
 
 ## License
 
-Apache-2.0. The bundled `force-graph` and `3d-force-graph` are MIT licensed.
+[Apache-2.0](https://github.com/pooyaphoenix/imowledge/blob/main/LICENSE). The bundled `force-graph` and `3d-force-graph` are MIT licensed.
+
