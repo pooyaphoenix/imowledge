@@ -1,8 +1,7 @@
 # Imowledge
 
 <div align="center">
-
-<img src="https://raw.githubusercontent.com/pooyaphoenix/imowledge/main/docs/banner.png" alt="Imowledge: turn images into a searchable knowledge graph" width="100%">
+<img src="https://github.com/user-attachments/assets/83ff9a6a-80c8-4f95-aee5-25f1dd3e1be4" alt="Imowledge: turn images into a searchable knowledge graph" width="85%">
 
 [![PyPI](https://img.shields.io/pypi/v/imowledge)](https://pypi.org/project/imowledge/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/imowledge/)
