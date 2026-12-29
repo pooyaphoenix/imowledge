@@ -29,6 +29,12 @@ img{display:block;max-width:100%;margin:0 auto 8px}
 .muted{color:var(--muted)}pre{white-space:pre-wrap;font:inherit}
 .item{display:block;width:100%;text-align:start;margin-top:6px}
 @media (max-width:700px){main{height:55vh}body{grid-template:"bar" auto "graph" 55vh "side" auto/100%;height:auto}aside{border-left:0}}
+#filters{flex-basis:100%}
+#filters summary,#filters label{cursor:pointer}
+#filters fieldset{border:1px solid var(--line);max-height:16vh;overflow:auto;margin:6px 0}
+#filters label{display:inline-flex;align-items:center;gap:4px;margin-inline-end:12px}
+#filters input{width:auto}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%}
 </style>
 </head>
 <body>
@@ -44,6 +50,12 @@ img{display:block;max-width:100%;margin:0 auto 8px}
   <span id="count" class="muted"></span>
   <a href="https://github.com/pooyaphoenix/imowledge" target="_blank" rel="noopener">GitHub</a>
   <a href="https://pypi.org/project/imowledge/" target="_blank" rel="noopener">PyPI</a>
+  <details id="filters">
+    <summary>Filters &amp; color legend</summary>
+    <fieldset id="types"><legend>Entity types</legend></fieldset>
+    <fieldset id="kinds"><legend>Image kinds</legend></fieldset>
+    <button id="reset">Reset filters</button>
+  </details>
 </header>
 <main><div id="graph" style="height:100%"></div><div id="panel"></div></main>
 <aside id="side" aria-live="polite"></aside>
@@ -52,7 +64,7 @@ img{display:block;max-width:100%;margin:0 auto 8px}
 <script>
 const embedded = __DATA__;
 const $ = id => document.getElementById(id);
-let data, view, mode = 2, hits = null;
+let original, data, view, mode = 2, hits = null;
 const norm = s => String(s).normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ").toLowerCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const color = n => { let h = 0; for (const c of n.type) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},62%,48%)`; };
@@ -93,7 +105,9 @@ function sources(ids) {
     link.onclick = e => { if (im.url.startsWith("data:")) { e.preventDefault(); img.requestFullscreen(); } };
     link.append(img);
     const more = el("details"); more.append(el("summary", "Text in image"), el("pre", im.text));
-    fig.append(link, el("strong", im.title), el("div", im.summary), el("div", "Source: " + im.source, "muted"), more);
+    const kind = el("div", im.kind, "muted");
+    kind.prepend(swatch(im.kind), " ");
+    fig.append(link, kind, el("strong", im.title), el("div", im.summary), el("div", "Source: " + im.source, "muted"), more);
     if (!embedded) {
       const links = el("div");
       fig.append(row(button("Edit", () => editImage(id)),
@@ -102,11 +116,11 @@ function sources(ids) {
           await api(`images/${id}`, { method: "DELETE" }); await load();
         }),
         button("Related", async () => {
-          const found = await api(`images/${id}/related`);
+          const found = (await api(`images/${id}/related`)).filter(f => data.images[f.id]);
           links.replaceChildren(...(found.length ? found.map(f => {
             const b = button(`${f.title}: ${f.shared.join(", ")}`, () => $("side").replaceChildren(...sources([f.id])));
             b.className = "item"; return b;
-          }) : [el("p", "No other image shares an entity.", "muted")]));
+          }) : [el("p", "No visible image shares an entity.", "muted")]));
         })), links);
     }
     return fig;
@@ -140,6 +154,7 @@ function show(node) {
 function overview() {
   if (!hits) return $("side").replaceChildren(el("p", data.nodes.length
     ? "Select a node to see its relationships and source images."
+    : original.nodes.length ? "No entities match these filters."
     : "The graph is empty. Use Add images, or run: imowledge add <folder>", "muted"));
   const found = data.nodes.filter(n => hits.has(n.id));
   const buttons = found.slice(0, 100).map(n => { const b = el("button", `${n.name} (${n.type})`, "item"); b.onclick = () => show(n); return b; });
@@ -195,6 +210,45 @@ async function upload(files) {
   await load(true);
 }
 
+function swatch(type) {
+  const dot = el("span", "", "swatch");
+  dot.style.backgroundColor = color({ type });
+  return dot;
+}
+
+function options(group, values) {
+  const box = $(group);
+  box.replaceChildren(box.querySelector("legend"));
+  for (const value of [...new Set(values)].sort()) {
+    const input = el("input"), label = el("label");
+    input.type = "checkbox"; input.checked = true; input.value = value;
+    label.append(input, swatch(value), value);
+    box.append(label);
+  }
+}
+
+function filterGraph(keepSide = false) {
+  const excluded = group => new Set(Array.from($(group).querySelectorAll("input:not(:checked)"), i => i.value));
+  const types = excluded("types"), kinds = excluded("kinds");
+  const allowed = id => !kinds.has(original.images[id].kind);
+  const nodes = original.nodes.filter(n => !types.has(n.type) && (!kinds.size || n.images.some(allowed)));
+  const ids = new Set(nodes.map(n => n.id));
+  const links = original.links.filter(l => ids.has(l.source) && ids.has(l.target));
+  const images = Object.fromEntries(Object.entries(original.images).filter(([id]) => allowed(id)));
+  // Renderers attach coordinates to nodes and replace link IDs with objects.
+  data = { nodes: nodes.map(n => ({ ...n, images: n.images.filter(allowed) })), links, images };
+  $("count").textContent = `${nodes.length} entities, ${links.length} relations, ${Object.keys(images).length} images`;
+  panel(false);
+  draw();
+  if (!keepSide) $("q").oninput();
+}
+
+$("filters").onchange = () => filterGraph();
+$("reset").onclick = () => {
+  for (const input of $("filters").querySelectorAll("input")) input.checked = true;
+  filterGraph();
+};
+
 function draw() {
   const box = $("graph");
   if (view) view._destructor();
@@ -205,7 +259,7 @@ function draw() {
   try {
     view = new (mode === 3 ? ForceGraph3D : ForceGraph)(holder);
     view.width(box.clientWidth).height(box.clientHeight).backgroundColor(bg)
-      .graphData(data).nodeColor(shade).nodeRelSize(6)
+      .graphData({ nodes: data.nodes, links: data.links.map(l => ({ ...l })) }).nodeColor(shade).nodeRelSize(6)
       .nodeLabel(n => esc(n.name)).linkLabel(l => esc(l.relation))
       .linkColor(() => "#8799a3").linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
       .onNodeClick(show);
@@ -228,7 +282,7 @@ $("q").oninput = () => {
 for (const m of [2, 3]) $("b" + m).onclick = () => {
   mode = m; $("b2").setAttribute("aria-pressed", m === 2); $("b3").setAttribute("aria-pressed", m === 3); draw();
 };
-addEventListener("resize", () => view && view.width($("graph").clientWidth).height($("graph").clientHeight));
+new ResizeObserver(() => view && view.width($("graph").clientWidth).height($("graph").clientHeight)).observe($("graph"));
 
 $("upload").onclick = () => $("files").click();
 $("files").onchange = async e => { if (e.target.files.length) await upload(e.target.files); e.target.value = ""; };
@@ -238,11 +292,11 @@ $("export").onchange = e => { if (e.target.value) location.href = "export/" + e.
 if (embedded) document.querySelector(".server").remove();
 
 async function load(keepSide) {
-  data = embedded ?? await api("graph");
+  original = embedded ?? await api("graph");
+  options("types", original.nodes.map(n => n.type));
+  options("kinds", Object.values(original.images).map(im => im.kind));
   hits = null; $("q").value = "";
-  $("count").textContent = `${data.nodes.length} entities, ${data.links.length} relations, ${Object.keys(data.images).length} images`;
-  if (!keepSide) overview();
-  panel(false); draw();
+  filterGraph(keepSide);
 }
 load().catch(() => { $("side").textContent = "Could not load the graph. Check that the server is running and reload."; });
 </script>
