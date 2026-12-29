@@ -22,6 +22,8 @@ from rich.progress import (
 )
 from rich.table import Table
 
+from .benchmark import score_benchmark
+from .benchmark import to_markdown as benchmark_markdown
 from .core import Imowledge
 from .export import FORMATS
 from .export import export as export_graph
@@ -247,6 +249,34 @@ def export(
     base = kb()
     result = export_graph(base.images(), path, base.store.rules(), format)
     console.print(f"Wrote {escape(str(result))}")
+
+
+@app.command()
+def benchmark(path: str, out: str | None = typer.Option(None, help="Save the Markdown table here")):
+    """Score predicted extractions against gold ones in a JSONL file.
+
+    Each line is {"predicted": {...}, "gold": {...}} in Extraction shape.
+    Prints precision, recall and F1 for entities and relations, plus the
+    text character error rate, as a Markdown table.
+    """
+    rows = []
+    for line_number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        try:
+            predicted = Extraction.model_validate(record["predicted"])
+            gold = Extraction.model_validate(record["gold"])
+        except (KeyError, ValueError) as error:
+            raise typer.BadParameter(f"{path}:{line_number}: {error}") from error
+        rows.append((predicted, gold))
+    scores = score_benchmark(rows)
+    content = benchmark_markdown(scores)
+    if out:
+        Path(out).write_text(content, encoding="utf-8")
+        console.print(f"Wrote {escape(out)}")
+    else:
+        typer.echo(content, nl=False)
 
 
 @app.command()
