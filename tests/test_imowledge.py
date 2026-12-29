@@ -159,6 +159,53 @@ def test_download_formats(kb, fmt):
     assert client.get("/report").json()["totals"]["images"] == 2
 
 
+def test_benchmark_scores_known_rows():
+    from imowledge.benchmark import (
+        character_error_rate,
+        score_benchmark,
+        score_extraction,
+        to_markdown,
+    )
+    from imowledge.models import Entity, Extraction, Relation
+
+    gold = Extraction(
+        text="API uses Redis",
+        entities=[
+            Entity(name="API", type="service"),
+            Entity(name="Redis", type="database"),
+            Entity(name="Cache", type="database"),
+        ],
+        relations=[Relation(source="API", relation="USES", target="Redis")],
+    )
+    predicted = Extraction(
+        text="API use Redis",
+        entities=[
+            Entity(name="api", type="service"),
+            Entity(name="Redis", type="database"),
+            Entity(name="Queue", type="service"),
+        ],
+        relations=[Relation(source="api", relation="uses", target="Redis")],
+    )
+    scores = score_extraction(predicted, gold)
+    assert scores["entity_precision"] == pytest.approx(2 / 3)
+    assert scores["entity_recall"] == pytest.approx(2 / 3)
+    assert scores["entity_f1"] == pytest.approx(2 / 3)
+    assert scores["relation_f1"] == 1.0
+    assert scores["text_cer"] == pytest.approx(1 / 14)
+
+    assert character_error_rate("", "") == 0.0
+    assert character_error_rate("x", "") == 1.0
+    assert character_error_rate("abc", "abc") == 0.0
+    assert character_error_rate("abc", "adc") == pytest.approx(1 / 3)
+
+    averaged = score_benchmark([(predicted, gold), (gold, gold)])
+    assert averaged["images"] == 2
+    assert averaged["entity_f1"] == pytest.approx(5 / 6)
+    assert averaged["text_cer"] == pytest.approx(1 / 28)
+    assert "| Entity F1 | 0.833 |" in to_markdown(averaged)
+    assert score_benchmark([])["images"] == 0
+
+
 def test_provider_specs():
     from imowledge.providers import get_provider
 
